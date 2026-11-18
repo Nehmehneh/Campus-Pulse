@@ -1,1 +1,117 @@
-# Campus-Pulse
+# Campus Pulse
+
+Campus Pulse lets university students find campus resources – study areas, computer labs, printers and cafeterias – and see their estimated current status. Administrators manage the resource list.
+
+This repository folder contains **Member 1's work**: authentication, resource management, the resource interface and the user-facing part of the Contribution Reputation extension. Member 2 (reports, voting, reputation API) and Member 3 (status calculation, dashboard, recommendations, leaderboard) plug into it – see [docs/API.md](docs/API.md).
+
+## Technologies
+
+HTML5 · CSS3 (no framework) · **jQuery 3.6.1** (vendored in `public/js/vendor`, no CDN) for DOM, events, forms and AJAX · native **Fetch API** for reading data · Node.js · Express.js · MySQL · REST/JSON.
+
+How jQuery and Fetch share the work: `CP.api.get()` (Fetch) loads data; `CP.api.send()` (`$.ajax`) submits forms and changes. Both are in `public/js/main.js`.
+
+## Folder structure
+
+```
+server.js                 starts the server (loads .env, checks MySQL)
+app.js                    builds the Express app (middleware order, routes, integrations)
+config/                   env.js (validated settings) · db.js (MySQL pool) · session.js · constants.js
+                          integrations.js (where Member 2/3 plug in)
+middleware/               auth.js (login/admin guards) · security.js (headers, CSRF) · rateLimit.js · errorHandler.js
+routes/                   auth · resources · pages (HTML, guarded) · placeholders (sample APIs)
+controllers/              auth.controller.js · resources.controller.js
+models/                   user.model.js · resource.model.js (all SQL, parameterised)  [added folder]
+utils/                    validators.js (server validation) · password.js (scrypt) · httpError.js · asyncHandler.js
+database/                 schema.sql · seed.sql · setup.js · create-admin.js
+public/css/style.css      all styling, responsive
+public/js/                main.js (shared) · auth.js · resources.js · resource-detail.js · admin.js
+                          profile.js · reputation.js · vendor/jquery.min.js
+public/pages/             login · register · resources · resource-detail · profile · admin-resources · 403 · 404
+public/img/favicon.svg
+tests/                    unit/ · frontend/ (Playwright) · integration/ · helpers/ · run.js
+docs/API.md               endpoints, JSON shapes, database fields, integration contract
+.env.example · .gitignore · package.json
+```
+
+Differences from the suggested layout, and why: added `models/` (keeps SQL out of controllers), `app.js` (separates app creation from listening), extra page scripts `resource-detail.js`, `admin.js`, `profile.js` (one file per page instead of one large `resources.js`). HTML pages are **not** served as static files; `routes/pages.routes.js` sends them so the server can check login/admin rights first.
+
+## Setup
+
+Requirements: Node.js 18.11+ and MySQL 8 (or MariaDB 10.5+).
+
+```bash
+npm install
+cp .env.example .env          # Windows: copy .env.example .env
+```
+
+Edit `.env`: set `DB_USER`, `DB_PASSWORD`, `DB_NAME` and a random `SESSION_SECRET` (the file shows the command that generates one). `.env` is ignored by Git – never commit it.
+
+### Create the database
+
+Either let the project do it (uses `.env`; the MySQL user needs the right to create databases):
+
+```bash
+npm run db:setup              # schema.sql + seed.sql
+```
+
+or run the files yourself:
+
+```bash
+mysql -u YOUR_USER -p < database/schema.sql
+mysql -u YOUR_USER -p < database/seed.sql
+```
+
+`seed.sql` adds 16 sample resources (study areas, computer labs, printers, cafeterias) and can be re-run safely. It creates **no user accounts**.
+
+### Create an administrator
+
+```bash
+npm run create-admin          # asks for name, e-mail and password
+```
+
+Students register themselves at `/register`. Registration can never create an admin.
+
+### Run
+
+```bash
+npm start                     # or: npm run dev  (restarts on file changes)
+```
+
+Open <http://localhost:3000>. Until Member 2/3 merge their routers, set `USE_PLACEHOLDER_APIS=true` in `.env` to see clearly-labelled **sample** status, reports and reputation data.
+
+## Tests
+
+```bash
+npm test                      # unit tests (no database needed)
+npx playwright install chromium   # once
+npm run test:frontend         # browser tests: real pages + in-memory mock API
+npm run test:integration      # real server + MySQL; see header of tests/integration/api.test.js
+```
+
+## What Member 1 implemented
+
+- Express project, MySQL pool, `.env` configuration (the server refuses to start with missing or weak settings).
+- `users`, `resources`, `sessions` tables with keys and constraints; schema and seed files.
+- Register, login, logout; scrypt password hashing; MySQL-backed server sessions (HttpOnly, SameSite=Lax cookies, id regenerated on login); roles `student` / `admin`; guards for pages and APIs; login rate limit.
+- Shared layout: role-aware navigation, responsive CSS, loading / success / error messages.
+- Resource directory with search, category filter, clear filters, empty / loading / error states; resource detail page.
+- Admin page: add, edit, deactivate / reactivate with server-side validation.
+- Security: server validation, parameterised SQL, CSRF guard, CSP (no inline scripts), `Cache-Control: no-store` on API, safe text rendering (no `.html()` with data – enforced by a test), generic error messages.
+- Reputation section on `/profile` (display only).
+
+**Not Member 1's work (dependencies):** report submission/history and voting (Member 2); reputation calculation and API (Member 2); status calculation, 120-minute expiry, dashboard, recommendations, leaderboard (Member 3). The detail page and profile page call their endpoints and show "Unknown" / error / sample states until those exist.
+
+## Member 1 API endpoints
+
+| Endpoint | Access |
+|---|---|
+| `POST /api/auth/register`, `POST /api/auth/login` | public |
+| `POST /api/auth/logout`, `GET /api/auth/me` | session |
+| `GET /api/resources/categories`, `GET /api/resources`, `GET /api/resources/:id` | logged in |
+| `POST /api/resources`, `PUT /api/resources/:id`, `PATCH /api/resources/:id/deactivate`, `PATCH /api/resources/:id/activate` | admin |
+
+Pages: `/login`, `/register`, `/resources`, `/resources/:id`, `/profile`, `/admin/resources`. Full request/response formats: [docs/API.md](docs/API.md).
+
+## Integration guide for Members 2 and 3
+
+Create your router file with the name listed in `config/integrations.js` (e.g. `routes/status.routes.js`), export an Express `Router`, and define paths relative to `/api` (e.g. `router.get('/resources/:id/status', …)`). `app.js` mounts it automatically behind login protection; the user is `req.user`. No change to `app.js` is needed.
