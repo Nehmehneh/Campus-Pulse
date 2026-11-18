@@ -1,0 +1,123 @@
+# Campus Pulse – API and database contract
+
+Written by Member 1 **before** the other members connect their work. Sections marked
+**PROPOSED** are interfaces owned by Member 2 / Member 3: they must confirm or change
+them (then update this file and the listed frontend file). Member 1 does not silently
+rename anything that others depend on.
+
+All endpoints return JSON. Errors always look like:
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Please correct the highlighted fields.", "fields": { "email": "Enter a valid e-mail address." } } }
+```
+
+`fields` is optional. Rules for every request:
+
+- Everything under `/api` except `/api/auth/register|login|logout` needs a logged-in session (cookie `campuspulse.sid`) → otherwise `401 UNAUTHENTICATED`. This is enforced once in `app.js`, so **routers from Member 2/3 are protected automatically**.
+- `POST/PUT/PATCH/DELETE` must send `Content-Type: application/json` (CSRF defence) → otherwise `415`.
+- The logged-in user is `req.user` (`{ id, name, email, role, createdAt }`) inside protected routes. Use it; never trust a user id sent by the client.
+- Admin-only routes use `requireAdmin` from `middleware/auth.js`.
+
+## 1. Database (Member 1 – `database/schema.sql`)
+
+| Table | Columns |
+|---|---|
+| `users` | `id` INT UNSIGNED PK AUTO_INCREMENT · `name` VARCHAR(100) · `email` VARCHAR(254) **UNIQUE** · `password_hash` VARCHAR(255) · `role` ENUM('student','admin') default 'student' · `created_at` · `updated_at` |
+| `resources` | `id` INT UNSIGNED PK AUTO_INCREMENT · `name` VARCHAR(120) · `category` ENUM('study_area','computer_lab','printer','cafeteria') · `building` VARCHAR(100) · `location` VARCHAR(150) · `description` TEXT NULL · `opening_hours` VARCHAR(100) NULL · `capacity` INT UNSIGNED NULL · `is_active` TINYINT(1) default 1 · `created_by` INT UNSIGNED NULL **FK → users.id** (ON DELETE SET NULL) · `created_at` · `updated_at` · UNIQUE(`name`,`building`) |
+| `sessions` | `session_id` VARCHAR(128) PK · `expires` INT UNSIGNED · `data` MEDIUMTEXT (used by express-mysql-session) |
+
+For Member 2 / 3: please reference `users(id)` and `resources(id)` with foreign keys (both `INT UNSIGNED`). Resources are never deleted, only deactivated (`is_active = 0`), so reports stay valid.
+Reputation is **not** stored in `users`; Member 2 owns whatever tables hold it.
+
+JSON field names are camelCase (`openingHours`, `isActive`, `createdAt`) and map to the snake_case columns above.
+
+## 2. Authentication (Member 1)
+
+### `POST /api/auth/register` (public)
+Body: `{ "name", "email", "password", "confirmPassword" }`
+Rules: name 2–100 chars (letters, spaces, `'`, `.`, `-`); valid e-mail ≤254; password 8–128 chars with a letter and a number; `confirmPassword` equal. A `role` in the body is ignored – new accounts are always `student`.
+`201` → `{ "user": { id, name, email, role, createdAt } }` and the user is logged in. `400` validation (with `fields`), `409 EMAIL_TAKEN`, `429` too many attempts.
+
+### `POST /api/auth/login` (public)
+Body: `{ "email", "password" }` → `200 { "user": {...} }` · `400` empty fields · `401 INVALID_CREDENTIALS` ("Invalid e-mail or password." – same text for wrong password and unknown e-mail) · `429`.
+
+### `POST /api/auth/logout`
+Body `{}` → `200 { "message": "You have been logged out." }`. Destroys the server-side session.
+
+### `GET /api/auth/me`
+`200 { "user": {...} }` or `401`. Used by the navigation bar on every page.
+
+## 3. Resources (Member 1) – any logged-in user unless noted
+
+| Method & path | Who | Description |
+|---|---|---|
+| `GET /api/resources/categories` | user | `{ "categories": [ { "value": "study_area", "label": "Study Area" }, … ] }` |
+| `GET /api/resources?search=&category=` | user | Active resources, ordered by name. `search` (≤100 chars) matches name, building, location, description. `category` must be a valid value. Admins may add `includeInactive=true`. → `{ "resources": [...], "count": 3 }` (empty list is a normal `200`). `400 INVALID_QUERY` for bad parameters. |
+| `GET /api/resources/:id` | user | `{ "resource": {...} }` · `404` if missing – or deactivated and the caller is a student · `400` bad id |
+| `POST /api/resources` | **admin** | Create. `201 { "resource" }` · `400` with `fields` · `409 DUPLICATE_RESOURCE` · `403` student · `401` guest |
+| `PUT /api/resources/:id` | **admin** | Replace all editable fields. `200 { "resource" }` · `400` · `404` · `409` · `403` |
+| `PATCH /api/resources/:id/deactivate` | **admin** | Sets `isActive:false`. Body `{}`. `200 { "resource" }` |
+| `PATCH /api/resources/:id/activate` | **admin** | Sets `isActive:true`. `200 { "resource" }` |
+
+Resource object:
+
+```json
+{ "id": 4, "name": "Engineering Computer Lab", "category": "computer_lab",
+  "building": "Engineering Building", "location": "Room E-210",
+  "description": "Sixty Windows workstations…", "openingHours": "Mon-Fri 08:00-20:00",
+  "capacity": 60, "isActive": true, "createdAt": "2026-09-01T10:00:00.000Z", "updatedAt": "…" }
+```
+
+Write body (`POST` / `PUT`): `name` (2–120, required), `category` (required), `building` (≤100, required), `location` (≤150, required), `description` (≤2000, optional), `openingHours` (≤100, optional), `capacity` (integer 0–100000 or `null`, optional). Unknown fields (`id`, `isActive`, …) are ignored.
+
+## 4. Status – **PROPOSED**, owner: **Member 3**
+
+`GET /api/resources/:id/status` → file `routes/status.routes.js` (a router with `router.get('/resources/:id/status', …)`, auto-mounted at `/api`).
+
+```json
+{ "resourceId": 4, "status": "available", "label": "Available",
+  "updatedAt": "2026-11-11T20:15:00.000Z", "basedOnReports": 3 }
+```
+
+- `status`: string. The UI has colours for `available`, `open`, `busy`, `crowded`, `limited`, `unavailable`, `full`, `closed`, `out_of_order`. Any other non-empty value is displayed as sent (neutral colour). Optional `label` overrides the text.
+- `status: null` / missing → the page shows **Unknown**. A `404`/`500` from this endpoint also shows **Unknown**.
+- The 120-minute expiry, recency weighting and vote effects are calculated **only here**; Member 1's page just displays the result.
+- Questions for Member 3: confirm status vocabulary; add `placeholder` only if you serve sample data.
+
+## 5. Reports – **PROPOSED**, owner: **Member 2**
+
+`GET /api/resources/:id/reports` → `routes/reports.routes.js`. Returns recent valid (non-expired) reports, newest first. The detail page shows at most 10.
+
+```json
+{ "resourceId": 4, "reports": [
+  { "id": 12, "status": "busy", "comment": "Getting crowded", "reporterName": "Lina K.",
+    "createdAt": "2026-11-11T19:50:00.000Z", "confirmations": 2, "disputes": 0 } ] }
+```
+
+All fields except `id`/`status`/`createdAt` are optional; text is displayed as plain text (never HTML). Submitting reports and voting are Member 2's endpoints; the detail page has an empty `<div id="report-form-slot">` where Member 2 can mount the submission form.
+
+## 6. Reputation – **PROPOSED**, owner: **Member 2** (display by Member 1)
+
+`GET /api/reputation/me` → `routes/reputation.routes.js`. **No user id in the URL**: the server returns data for `req.user.id`.
+
+```json
+{ "userId": 1, "totalPoints": 42, "reportsSubmitted": 7, "confirmedReports": 5, "disputedReports": 1,
+  "recentContributions": [
+    { "id": 1, "description": "Report confirmed by other students", "resourceName": "Engineering Computer Lab",
+      "points": 5, "createdAt": "2026-11-11T19:00:00.000Z" } ],
+  "rules": [ "optional list of short sentences explaining how points are earned" ] }
+```
+
+- **Required:** `userId` (must equal the logged-in user's id – otherwise the UI refuses to display the data) and numeric `totalPoints`.
+- **Optional:** the three counters, `recentContributions` (max 10 shown; `points` may be negative), `rules` (replaces the default explanation text).
+- Member 1 never calculates points. Until the scoring formula is agreed, the default explanation in `public/js/reputation.js` is qualitative and labelled "Proposed rule".
+- Leaderboard (`/api/leaderboard`) is Member 3's; not used by Member 1.
+
+## 7. Placeholders while others are not ready
+
+With `USE_PLACEHOLDER_APIS=true`, `routes/placeholders.routes.js` serves **sample** answers for status, reports and reputation, each with `"placeholder": true` (the UI shows a "Sample data" badge). They disappear automatically when the real route file exists. They are not real features: nothing is stored and no votes exist. See `config/integrations.js`.
+
+## 8. Proposed changes to share names (none applied silently)
+
+- If Member 2/3 prefer different JSON names or status words, tell Member 1 – only `public/js/resource-detail.js` and `public/js/reputation.js` read these responses.
+- Page URLs used by the navigation: `/resources`, `/resources/:id`, `/profile`, `/admin/resources`, `/login`, `/register`. Link to them; don't redefine them.
