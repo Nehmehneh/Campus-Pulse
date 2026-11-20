@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard | Campus Pulse</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/dashboard.js" defer></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="Main navigation">
+      <a href="/resources">Resources</a>
+      <a href="/dashboard" aria-current="page">Dashboard</a>
+      <a href="/profile">Profile</a>
+    </nav>
+  </header>
+  <main class="container">
+    <h1>Campus dashboard</h1>
+    <section aria-labelledby="recommendations-title">
+      <h2 id="recommendations-title">Available now</h2>
+      <p id="recommendations" role="status">Checking resource status…</p>
+      <ul id="available-resources"></ul>
+    </section>
+    <section aria-labelledby="resources-title">
+      <h2 id="resources-title">Campus resources</h2>
+      <p id="resource-message" role="status">Loading resources…</p>
+      <ul id="dashboard-resources"></ul>
+    </section>
+  </main>
+</body>
+</html>
