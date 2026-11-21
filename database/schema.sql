@@ -58,6 +58,43 @@ CREATE TABLE IF NOT EXISTS resources (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------
+-- reports / votes (Member 2)
+-- Reports remain available as history. Member 3 owns current-status expiry.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS reports (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  resource_id INT UNSIGNED NOT NULL,
+  user_id     INT UNSIGNED NOT NULL,
+  `condition` VARCHAR(32) NOT NULL,
+  comment     VARCHAR(500) NOT NULL DEFAULT '',
+  is_hidden   TINYINT(1) NOT NULL DEFAULT 0,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_reports_resource_created (resource_id, created_at),
+  KEY idx_reports_user_resource_created (user_id, resource_id, created_at),
+  CONSTRAINT fk_reports_resource FOREIGN KEY (resource_id) REFERENCES resources (id)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_reports_user FOREIGN KEY (user_id) REFERENCES users (id)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS votes (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  report_id  INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  vote       ENUM('confirm', 'dispute') NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_votes_report_user (report_id, user_id),
+  KEY idx_votes_user (user_id),
+  CONSTRAINT fk_votes_report FOREIGN KEY (report_id) REFERENCES reports (id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_votes_user FOREIGN KEY (user_id) REFERENCES users (id)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
 -- sessions: server-side login sessions (used by express-mysql-session).
 -- The browser only holds a random, signed session id; user data stays here.
 -- ---------------------------------------------------------------------------
