@@ -84,17 +84,41 @@ Write body (`POST` / `PUT`): `name` (2–120, required), `category` (required), 
 - The 120-minute expiry, recency weighting and vote effects are calculated **only here**; Member 1's page just displays the result.
 - Questions for Member 3: confirm status vocabulary; add `placeholder` only if you serve sample data.
 
-## 5. Reports – **PROPOSED**, owner: **Member 2**
+## 5. Reports and votes (Member 2)
 
-`GET /api/resources/:id/reports` → `routes/reports.routes.js`. Returns recent valid (non-expired) reports, newest first. The detail page shows at most 10.
+`database/schema.sql` creates `reports` and `votes`. Reports reference users/resources; votes reference reports/users with one active vote per user/report. Reports store a category-specific condition, optional plain-text comment (max 500 characters), moderation flag and database timestamp. Reports remain in history; current-status expiry and calculations belong to Member 3.
 
-```json
-{ "resourceId": 4, "reports": [
-  { "id": 12, "status": "busy", "comment": "Getting crowded", "reporterName": "Lina K.",
-    "createdAt": "2026-11-11T19:50:00.000Z", "confirmations": 2, "disputes": 0 } ] }
-```
+| Resource category | Allowed report conditions |
+|---|---|
+| `study_area` | `available`, `busy`, `crowded`, `closed` |
+| `computer_lab` | `available`, `busy`, `limited`, `unavailable` |
+| `printer` | `available`, `out_of_order` |
+| `cafeteria` | `open`, `busy`, `closed` |
 
-All fields except `id`/`status`/`createdAt` are optional; text is displayed as plain text (never HTML). Submitting reports and voting are Member 2's endpoints; the detail page has an empty `<div id="report-form-slot">` where Member 2 can mount the submission form.
+All routes are mounted under authenticated `/api`; the server uses `req.user` and ignores user ids supplied by clients.
+
+| Method & path | Access | Behavior |
+|---|---|---|
+| `GET /api/resources/:id/reports?offset=0` | user | 20 reports per page, newest first, with history, vote counts and caller's `myVote`; response has total `count`, `offset` and `hasMore`. Students do not see moderated reports; admins can. |
+| `POST /api/resources/:id/reports` | user | Body `{ "condition": "busy", "comment": "..." }`; validates category, text and 10-minute per-user/resource cooldown; returns `201 { "report": ... }`. |
+| `PUT /api/reports/:id/vote` | user | Body `{ "vote": "confirm" }` or `{ "vote": "dispute" }`; updates the caller's existing vote. Authors cannot vote on their own reports. |
+| `PATCH /api/reports/:id/moderation` | admin | Body `{ "isHidden": true }` hides a report from students; `false` restores it. History remains stored. |
+
+Report objects include `id`, `resourceId`, `reporterId`, `condition` (also returned as `status` for the existing detail page), `comment`, `reporterName`, `createdAt`, `confirmations`, `disputes`, `myVote` and `isHidden`. User text is rendered as text, never HTML.
+
+Run `npm run db:seed-reports` after creating at least two accounts and one resource to add repeatable sample reports and votes. It does not create accounts or resources.
+
+### Report/vote acceptance checklist
+
+- Reject conditions inappropriate for a resource category.
+- Reject unauthenticated submissions and ensure the session user is the reporter regardless of body `userId`.
+- Reject duplicate reports inside 10 minutes; allow a report after the window.
+- Reject malformed comments, invalid vote values, unknown ids and self-voting.
+- Confirm a vote and change it to dispute and back; there must remain one vote row and counts must reflect its active choice.
+- Verify students cannot moderate, admins can hide/restore, and report history remains stored.
+- Verify markup in comments is displayed as literal text in the browser.
+
+The resource detail page includes the report form, history, vote controls and admin moderation controls.
 
 ## 6. Reputation – **PROPOSED**, owner: **Member 2** (display by Member 1)
 

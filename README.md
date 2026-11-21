@@ -2,7 +2,7 @@
 
 Campus Pulse lets university students find campus resources – study areas, computer labs, printers and cafeterias – and see their estimated current status. Administrators manage the resource list.
 
-This repository folder contains **Member 1's work**: authentication, resource management, the resource interface and the user-facing part of the Contribution Reputation extension. Member 2 (reports, voting, reputation API) and Member 3 (status calculation, dashboard, recommendations, leaderboard) plug into it – see [docs/API.md](docs/API.md).
+This repository contains Member 1's authentication/resource features and Member 2's report submission, report history, voting and moderation features. Member 3's status calculations, dashboard, recommendations and leaderboard remain separate work; see [docs/API.md](docs/API.md).
 
 ## Technologies
 
@@ -77,7 +77,7 @@ Students register themselves at `/register`. Registration can never create an ad
 npm start                     # or: npm run dev  (restarts on file changes)
 ```
 
-Open <http://localhost:3000>. Until Member 2/3 merge their routers, set `USE_PLACEHOLDER_APIS=true` in `.env` to see clearly-labelled **sample** status, reports and reputation data.
+Open <http://localhost:3000>. The report API is live. Set `USE_PLACEHOLDER_APIS=true` in `.env` only for clearly-labelled **sample** status and reputation responses while those features are pending.
 
 ## Tests
 
@@ -99,7 +99,7 @@ npm run test:integration      # real server + MySQL; see header of tests/integra
 - Security: server validation, parameterised SQL, CSRF guard, CSP (no inline scripts), `Cache-Control: no-store` on API, safe text rendering (no `.html()` with data – enforced by a test), generic error messages.
 - Reputation section on `/profile` (display only).
 
-**Not Member 1's work (dependencies):** report submission/history and voting (Member 2); reputation calculation and API (Member 2); status calculation, 120-minute expiry, dashboard, recommendations, leaderboard (Member 3). The detail page and profile page call their endpoints and show "Unknown" / error / sample states until those exist.
+**Other member work:** Member 2's report submission/history, votes and moderation are implemented in this checkout. Reputation calculation/API remains proposed; status calculation, 120-minute expiry, dashboard, recommendations and leaderboard belong to Member 3. The detail/profile pages show unknown, error or sample states for features whose APIs are still pending.
 
 ## Member 1 API endpoints
 
@@ -111,6 +111,12 @@ npm run test:integration      # real server + MySQL; see header of tests/integra
 | `POST /api/resources`, `PUT /api/resources/:id`, `PATCH /api/resources/:id/deactivate`, `PATCH /api/resources/:id/activate` | admin |
 
 Pages: `/login`, `/register`, `/resources`, `/resources/:id`, `/profile`, `/admin/resources`. Full request/response formats: [docs/API.md](docs/API.md).
+
+## Member 2 reports and votes
+
+The Member 2 router adds authenticated report submission/history, confirm/dispute votes, and admin-only report moderation. Resource conditions are checked server-side against the resource category, comments are limited to 500 characters, and a user can submit at most one report for a resource per 10-minute window. Votes are unique per user/report and can be changed. Report history is retained even when an admin hides a report from student views.
+
+See [docs/API.md](docs/API.md) for request and response details, condition values, and the acceptance checklist. After creating at least two accounts and one resource, `npm run db:seed-reports` adds repeatable demonstration reports/votes.
 
 ## Integration guide for Members 2 and 3
 

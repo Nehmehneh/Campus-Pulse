@@ -14,6 +14,15 @@
   'use strict';
 
   var CP = window.CP;
+  var CONDITIONS = {
+    study_area: ['available', 'busy', 'crowded', 'closed'],
+    computer_lab: ['available', 'busy', 'limited', 'unavailable'],
+    printer: ['available', 'out_of_order'],
+    cafeteria: ['open', 'busy', 'closed']
+  };
+  var currentUser = null;
+  var resource = null;
+  var reportOffset = 0;
 
   function settle(promise) {
     return promise.then(function (value) { return { ok: true, value: value }; },
@@ -81,48 +90,109 @@
 
     /* ---- reports (Member 2) ---- */
     function renderReport(report) {
-      var info = CP.status.describe(report.status || report.reportedStatus, null);
+      var info = CP.status.describe(report.condition || report.status || report.reportedStatus, null);
       var $head = $('<div>', { 'class': 'report-head' }).append(
         $('<span>').append($('<span>', { 'class': 'status-pill ' + info.css, text: info.label })),
         $('<span>', { title: CP.format.dateTime(report.createdAt), text: (report.reporterName ? report.reporterName + ' · ' : '') + CP.format.timeAgo(report.createdAt) })
       );
       var $item = $('<li>', { 'class': 'report-item' }).append($head);
+      if (report.isHidden && currentUser && currentUser.role === 'admin') {
+        $item.append($('<span>', { 'class': 'badge badge-inactive', text: 'Hidden from students' }));
+      }
       if (report.comment) $item.append($('<p>', { 'class': 'report-comment', text: report.comment }));
       if (typeof report.confirmations === 'number' || typeof report.disputes === 'number') {
         $item.append($('<p>', { 'class': 'report-votes', text: (report.confirmations || 0) + ' confirmed · ' + (report.disputes || 0) + ' disputed' }));
       }
+      if (currentUser) {
+        var $actions = $('<div>', { 'class': 'btn-row report-actions' });
+        if (Number(report.reporterId) !== Number(currentUser.id)) {
+          [['confirm', 'Confirm'], ['dispute', 'Dispute']].forEach(function (pair) {
+            var chosen = report.myVote === pair[0];
+            $actions.append($('<button>', { type: 'button', 'class': 'btn btn-small report-vote', 'data-report-id': report.id, 'data-vote': pair[0], 'aria-pressed': String(chosen), text: (chosen ? '✓ ' : '') + pair[1] }));
+          });
+        }
+        if (currentUser.role === 'admin') {
+          $actions.append($('<button>', { type: 'button', 'class': 'btn btn-small btn-danger report-moderate', 'data-report-id': report.id, 'data-hidden': String(report.isHidden), text: report.isHidden ? 'Restore report' : 'Hide report' }));
+        }
+        $item.append($actions);
+      }
       return $item;
     }
 
-    function renderReports(result) {
-      var $box = $('#reports-box').empty();
+    function mountReportForm() {
+      var $slot = $('#report-form-slot').empty();
+      var conditions = CONDITIONS[resource.category] || [];
+      var $form = $('<form>', { id: 'report-form', novalidate: 'novalidate' });
+      var $select = $('<select>', { id: 'report-condition', name: 'condition', required: 'required' })
+        .append($('<option>', { value: '', text: 'Choose an observation' }));
+      conditions.forEach(function (condition) {
+        $select.append($('<option>', { value: condition, text: CP.status.describe(condition).label }));
+      });
+      $form.append($('<h3>', { text: 'Share a resource observation' }))
+        .append($('<div>', { 'class': 'form-field' }).append($('<label>', { 'for': 'report-condition', text: 'Current condition' }), $select, $('<p>', { 'class': 'form-error', 'data-error-for': 'condition' })))
+        .append($('<div>', { 'class': 'form-field' }).append($('<label>', { 'for': 'report-comment', text: 'Comment (optional)' }), $('<textarea>', { id: 'report-comment', name: 'comment', maxlength: 500, rows: 3 }), $('<p>', { 'class': 'form-error', 'data-error-for': 'comment' })))
+        .append($('<div>', { id: 'report-form-message', 'aria-live': 'polite' }))
+        .append($('<button>', { type: 'submit', 'class': 'btn btn-primary', text: 'Submit report' }));
+      $slot.append($form);
+      $form.on('submit', function (event) {
+        event.preventDefault();
+        var condition = $select.val();
+        var comment = $.trim($('#report-comment').val());
+        $('[data-error-for]').text('');
+        var errors = {};
+        if (conditions.indexOf(condition) === -1) errors.condition = 'Choose a condition from the list.';
+        if (comment.length > 500) errors.comment = 'Comment must be at most 500 characters.';
+        Object.keys(errors).forEach(function (key) { $('[data-error-for="' + key + '"]').text(errors[key]); });
+        if (Object.keys(errors).length) return;
+        var $button = $form.find('[type="submit"]');
+        CP.ui.setBusy($button, true, 'Submitting...');
+        CP.api.send('POST', '/api/resources/' + id + '/reports', { condition: condition, comment: comment })
+          .then(function () {
+            CP.ui.showMessage($('#report-form-message'), 'success', 'Your observation was submitted.');
+            $form.get(0).reset();
+            return loadLive();
+          }).catch(function (error) {
+            CP.ui.showMessage($('#report-form-message'), 'error', error.message || 'The report could not be submitted.');
+          }).then(function () { CP.ui.setBusy($button, false); });
+      });
+    }
+
+    function renderReports(result, append) {
+      var $box = $('#reports-box');
+      if (!append) $box.empty();
       if (!result.ok) {
-        $box.append($('<p>', { 'class': 'muted', text: isMissing(result.error)
+        if (!append) $box.append($('<p>', { 'class': 'muted', text: isMissing(result.error)
           ? 'Report history is not available yet.'
           : 'Recent reports could not be loaded.' }));
         return;
       }
       var reports = $.isArray(result.value && result.value.reports) ? result.value.reports : [];
       if (result.value && result.value.placeholder) {
-        $box.append($('<span>', { 'class': 'badge badge-sample', text: 'Sample data' }));
+        if (!append) $box.append($('<span>', { 'class': 'badge badge-sample', text: 'Sample data' }));
       }
-      if (reports.length === 0) {
+      if (reports.length === 0 && !append) {
         $box.append($('<p>', { 'class': 'muted', text: 'No recent reports for this resource yet.' }));
         return;
       }
-      var $list = $('<ul>', { 'class': 'report-list' });
-      $.each(reports.slice(0, 10), function (index, report) { $list.append(renderReport(report)); });
-      $box.append($list);
+      var $list = append ? $box.find('.report-list') : $('<ul>', { 'class': 'report-list' });
+      if (!$list.length) $list = $('<ul>', { 'class': 'report-list' });
+      $.each(reports, function (index, report) { $list.append(renderReport(report)); });
+      if (!$list.parent().length) $box.append($list);
+      reportOffset = (result.value && result.value.offset || 0) + reports.length;
+      $box.find('.report-load-more').remove();
+      if (result.value && result.value.hasMore) {
+        $box.append($('<button>', { type: 'button', 'class': 'btn btn-small report-load-more', text: 'Load older reports' }));
+      }
     }
 
     function loadLive() {
       $('#status-box, #reports-box').empty().append(CP.ui.loading('Loading...'));
       return Promise.all([
         settle(CP.api.get('/api/resources/' + id + '/status')),
-        settle(CP.api.get('/api/resources/' + id + '/reports'))
+        settle(CP.api.get('/api/resources/' + id + '/reports?offset=0'))
       ]).then(function (results) {
         renderStatus(results[0]);
-        renderReports(results[1]);
+        renderReports(results[1], false);
       });
     }
 
@@ -146,11 +216,32 @@
         return null;
       }
       $state.empty();
-      renderResource(result.value, parts[1]);
+      resource = result.value;
+      currentUser = parts[1];
+      renderResource(resource, currentUser);
+      mountReportForm();
       $content.removeClass('is-hidden');
       return loadLive();
     });
 
     $('#reload-live').on('click', loadLive);
+    $('#reports-box').on('click', '.report-vote', function () {
+      var $button = $(this);
+      CP.api.send('PUT', '/api/reports/' + encodeURIComponent($button.attr('data-report-id')) + '/vote', { vote: $button.attr('data-vote') })
+        .then(loadLive).catch(function (error) { CP.ui.showMessage($('#reports-box'), 'error', error.message); });
+    });
+    $('#reports-box').on('click', '.report-load-more', function () {
+      var $button = $(this).prop('disabled', true).text('Loading...');
+      settle(CP.api.get('/api/resources/' + id + '/reports?offset=' + reportOffset)).then(function (result) {
+        if (result.ok) renderReports(result, true);
+        else $button.prop('disabled', false).text('Could not load older reports - try again');
+      });
+    });
+    $('#reports-box').on('click', '.report-moderate', function () {
+      var $button = $(this);
+      var isHidden = $button.attr('data-hidden') !== 'true';
+      CP.api.send('PATCH', '/api/reports/' + encodeURIComponent($button.attr('data-report-id')) + '/moderation', { isHidden: isHidden })
+        .then(loadLive).catch(function (error) { CP.ui.showMessage($('#reports-box'), 'error', error.message); });
+    });
   });
 }(window, window.jQuery));
