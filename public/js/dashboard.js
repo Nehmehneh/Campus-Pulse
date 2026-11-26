@@ -21,17 +21,11 @@ async function loadDashboard() {
   const directory = document.querySelector('#dashboard-resources');
   const availableList = document.querySelector('#available-resources');
   try {
-    const { resources } = await getJson('/api/resources');
-    const entries = await Promise.all(resources.map(async (resource) => {
-      const data = await getJson('/api/resources/' + encodeURIComponent(resource.id) + '/status')
-        .catch(() => null);
-      return { resource, status: data && !data.placeholder && data.status ? data : null };
-    }));
-
-    for (const { resource, status } of entries) {
-      const label = status ? (status.label || status.status.replaceAll('_', ' ')) : 'Status unavailable';
+    const { resources: entries } = await getJson('/api/dashboard');
+    for (const resource of entries) {
+      const label = resource.label || 'No recent reports';
       directory.append(resourceItem(resource, label));
-      if (status && ['available', 'open'].includes(status.status)) {
+      if (['available', 'open'].includes(resource.status)) {
         availableList.append(resourceItem(resource, label));
       }
     }
@@ -42,7 +36,7 @@ async function loadDashboard() {
     } else {
       recommendations.textContent = entries.some(({ status }) => status)
         ? 'No resources are currently reported as available.'
-        : 'Live status is unavailable.';
+        : 'No recent reports are available.';
     }
   } catch (error) {
     message.textContent = 'Could not load campus resources. Refresh to try again.';
@@ -50,4 +44,22 @@ async function loadDashboard() {
   }
 }
 
+async function loadLeaderboard() {
+  const message = document.querySelector('#leaderboard-message');
+  const list = document.querySelector('#leaderboard');
+  try {
+    const { contributors } = await getJson('/api/leaderboard');
+    for (const contributor of contributors) {
+      const item = document.createElement('li');
+      const count = contributor.confirmedReports;
+      item.textContent = contributor.name + ' - ' + count + ' confirmed ' + (count === 1 ? 'report' : 'reports');
+      list.append(item);
+    }
+    message.textContent = contributors.length ? '' : 'No confirmed reports yet.';
+  } catch (error) {
+    message.textContent = 'Could not load the leaderboard.';
+  }
+}
+
 loadDashboard();
+loadLeaderboard();
