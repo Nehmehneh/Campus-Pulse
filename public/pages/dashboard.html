@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dashboard | Campus Pulse</title>
   <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/vendor/jquery.min.js" defer></script>
+  <script src="/js/main.js" defer></script>
   <script src="/js/dashboard.js" defer></script>
 </head>
 <body>
@@ -26,6 +28,12 @@
       <h2 id="resources-title">Campus resources</h2>
       <p id="resource-message" role="status">Loading resources…</p>
       <ul id="dashboard-resources"></ul>
+    </section>
+    <section aria-labelledby="leaderboard-title">
+      <h2 id="leaderboard-title">Top contributors</h2>
+      <p>Ranked by reports with more confirmations than disputes.</p>
+      <p id="leaderboard-message" role="status">Loading contributors.</p>
+      <ol id="leaderboard"></ol>
     </section>
   </main>
 </body>

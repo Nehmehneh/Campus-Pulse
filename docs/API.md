@@ -81,8 +81,9 @@ Write body (`POST` / `PUT`): `name` (2–120, required), `category` (required), 
 
 - `status`: string. The UI has colours for `available`, `open`, `busy`, `crowded`, `limited`, `unavailable`, `full`, `closed`, `out_of_order`. Any other non-empty value is displayed as sent (neutral colour). Optional `label` overrides the text.
 - `status: null` / missing → the page shows **Unknown**. A `404`/`500` from this endpoint also shows **Unknown**.
-- The 120-minute expiry, recency weighting and vote effects are calculated **only here**; Member 1's page just displays the result.
-- Questions for Member 3: confirm status vocabulary; add `placeholder` only if you serve sample data.
+- Hidden reports and reports at least 120 minutes old are excluded. An estimate can be **Unknown** when no report carries weight.
+- Each report starts with a recency weight of `1 - ageInMinutes / 120`. The vote multiplier starts at 1, adds 0.25 per net confirmation, and stays between 0 and 2. For example, a 30-minute-old report with one net confirmation contributes `0.75 x 1.25 = 0.9375`.
+- The server adds up the weights for each condition. The highest total wins. If totals tie, the condition with the newer report wins. An exact tie after that is broken by condition name.
 
 ## 5. Reports and votes (Member 2)
 
