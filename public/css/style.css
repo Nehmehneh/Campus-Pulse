@@ -161,6 +161,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--color-primary); 
 .result-count { margin: 0 0 12px; color: var(--color-muted); font-size: 0.95rem; }
 .resource-grid { display: grid; gap: 16px; grid-template-columns: 1fr; list-style: none; margin: 0; padding: 0; }
 .resource-card { display: flex; flex-direction: column; height: 100%; padding: 18px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.resource-live-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 12px; }
+.resource-live-status .status-pill { font-size: .9rem; padding: 4px 12px; }
+.resource-status-freshness { font-size: .82rem; }
 .resource-card h3 { margin: 8px 0 4px; }
 .resource-card h3 a { color: var(--color-text); text-decoration: none; }
 .resource-card h3 a:hover { color: var(--color-primary); text-decoration: underline; }
@@ -183,6 +186,38 @@ input:focus, select:focus, textarea:focus { border-color: var(--color-primary); 
 .report-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 0.9rem; color: var(--color-muted); }
 .report-comment { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; }
 .report-votes { margin: 4px 0 0; font-size: 0.85rem; color: var(--color-muted); }
+.report-expired { margin-top: 8px; }
+
+/* Live dashboard and recommendations */
+.dashboard-stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 16px; }
+.metric-card { display: flex; flex-direction: column; gap: 4px; color: var(--color-muted); }
+.metric-card strong { color: var(--color-primary-dark); font-size: 2rem; line-height: 1.1; }
+.dashboard-summary { margin-bottom: 16px; }
+.summary-bars { display: grid; gap: 12px; }
+.summary-row { display: grid; grid-template-columns: 100px minmax(50px, 1fr) 32px; align-items: center; gap: 12px; }
+.summary-label { font-weight: 600; }
+.summary-track { height: 14px; overflow: hidden; background: var(--color-bg); border-radius: 99px; }
+.summary-fill { display: block; height: 100%; border-radius: inherit; transition: width .25s ease; }
+.summary-favorable { background: var(--color-success); }
+.summary-mixed { background: var(--color-warning); }
+.summary-unfavorable { background: var(--color-danger); }
+.summary-unknown { background: #98a2b3; }
+.dashboard-summary > p { margin: 14px 0 0; font-size: .85rem; }
+.recommendation-form { grid-template-columns: 1fr; }
+.recommendation-results { list-style: none; display: grid; gap: 12px; margin: 16px 0 0; padding: 0; }
+.recommendation-card { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.recommendation-copy { min-width: 0; }
+.recommendation-copy h2 { font-size: 1.1rem; }
+.recommendation-copy h2 a { color: var(--color-text); text-decoration: none; }
+.recommendation-copy h2 a:hover { color: var(--color-primary); text-decoration: underline; }
+.recommendation-copy p { margin-bottom: 6px; }
+.recommendation-copy .status-pill { font-size: .9rem; padding: 4px 12px; }
+.recommendation-rank { display: inline-block; margin: 8px 0 0 8px; }
+.recommendation-best { color: var(--color-success); background: var(--color-success-soft); }
+.recommendation-alternative { color: var(--color-warning); background: var(--color-warning-soft); }
+.recommendation-unknown { color: #475467; background: #e8ecf0; }
+.recommendation-score { flex: 0 0 auto; color: var(--color-primary-dark); font-size: 1.2rem; }
+.dashboard-leaderboard { margin-top: 16px; }
 
 /* 10. Admin table (turns into stacked cards on small screens) ------------ */
 .table-wrap { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); overflow: hidden; }
@@ -219,6 +254,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--color-primary); 
 /* 12. Responsive --------------------------------------------------------- */
 @media (min-width: 600px) {
   .filter-bar { grid-template-columns: 2fr 1fr auto; align-items: end; }
+  .recommendation-form { grid-template-columns: 1fr 1fr 1fr auto; }
   .resource-grid { grid-template-columns: repeat(2, 1fr); }
   .form-grid { grid-template-columns: 1fr 1fr; }
   .form-grid .span-2 { grid-column: 1 / -1; }

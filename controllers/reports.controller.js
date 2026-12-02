@@ -5,13 +5,14 @@ const { ROLES } = require('../config/constants');
 const { HttpError } = require('../utils/httpError');
 const { positiveId, validateReport, validateVote, validateModeration } = require('../utils/report.validators');
 
-function apiReport(row) {
+function apiReport(row, category) {
+  const condition = category === 'study_area' && row.condition === 'available' ? 'quiet' : row.condition;
   return {
     id: row.id,
     resourceId: row.resource_id,
     reporterId: row.user_id,
-    condition: row.condition,
-    status: row.condition,
+    condition,
+    status: condition,
     comment: row.comment,
     reporterName: row.reporter_name,
     createdAt: row.created_at,
@@ -33,7 +34,7 @@ function visibleResource(resourceId, user) {
 
 function list(req, res) {
   const resourceId = positiveId(req.params.id, 'Resource id');
-  return visibleResource(resourceId, req.user).then(() => {
+  return visibleResource(resourceId, req.user).then((resource) => {
     const offsetValue = req.query.offset === undefined ? '0' : req.query.offset;
     if (typeof offsetValue !== 'string' || !/^\d{1,7}$/.test(offsetValue)) {
       throw new HttpError(400, 'INVALID_QUERY', 'The report history offset is not valid.');
@@ -44,7 +45,7 @@ function list(req, res) {
       reportModel.listForResource(resourceId, req.user.id, isAdmin, offset),
       reportModel.countForResource(resourceId, isAdmin),
     ]).then(([rows, count]) => {
-      const reports = rows.map(apiReport);
+      const reports = rows.map((row) => apiReport(row, resource.category));
       res.json({ resourceId, reports, count, offset, hasMore: offset + reports.length < count });
     });
   });
@@ -59,7 +60,7 @@ function create(req, res) {
         throw new HttpError(429, 'REPORT_COOLDOWN', 'You can report this resource again after 10 minutes.');
       }
       return reportModel.create({ resourceId, userId: req.user.id, ...data })
-        .then((row) => res.status(201).json({ report: apiReport(row) }));
+        .then((row) => res.status(201).json({ report: apiReport(row, resource.category) }));
     });
   });
 }

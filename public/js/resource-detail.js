@@ -15,7 +15,7 @@
 
   var CP = window.CP;
   var CONDITIONS = {
-    study_area: ['available', 'busy', 'crowded', 'closed'],
+    study_area: ['quiet', 'busy', 'crowded', 'closed'],
     computer_lab: ['available', 'busy', 'limited', 'unavailable'],
     printer: ['available', 'out_of_order'],
     cafeteria: ['open', 'busy', 'closed']
@@ -96,6 +96,10 @@
         $('<span>', { title: CP.format.dateTime(report.createdAt), text: (report.reporterName ? report.reporterName + ' · ' : '') + CP.format.timeAgo(report.createdAt) })
       );
       var $item = $('<li>', { 'class': 'report-item' }).append($head);
+      var ageMinutes = Math.max(0, (Date.now() - new Date(report.createdAt).getTime()) / 60000);
+      if (!(Number.isFinite(ageMinutes) && ageMinutes < 120)) {
+        $item.append($('<span>', { 'class': 'badge badge-inactive report-expired', text: 'Expired · retained in history' }));
+      }
       if (report.isHidden && currentUser && currentUser.role === 'admin') {
         $item.append($('<span>', { 'class': 'badge badge-inactive', text: 'Hidden from students' }));
       }

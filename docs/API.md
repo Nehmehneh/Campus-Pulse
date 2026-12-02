@@ -85,13 +85,27 @@ Write body (`POST` / `PUT`): `name` (2–120, required), `category` (required), 
 - Each report starts with a recency weight of `1 - ageInMinutes / 120`. The vote multiplier starts at 1, adds 0.25 per net confirmation, and stays between 0 and 2. For example, a 30-minute-old report with one net confirmation contributes `0.75 x 1.25 = 0.9375`.
 - The server adds up the weights for each condition. The highest total wins. If totals tie, the condition with the newer report wins. An exact tie after that is broken by condition name.
 
+### Dashboard and recommendations
+
+`GET /api/dashboard` returns active resource/report counts, recently observed resource count, condition summaries and
+resource estimates. Hidden reports and reports at least 120 minutes old are excluded from current estimates but stay in
+history. The dashboard refreshes with Fetch on demand and once per minute. `quiet`, `available` and `open` are
+favorable; crowded, limited, unavailable, closed and out-of-order are unfavorable; intermediate conditions such as
+busy are mixed.
+
+`GET /api/recommendations?category=study_area&preference=quiet&location=Any` accepts a category, one of that
+category's report observations, and an optional building/location text filter. It ranks resources by observation match
+and freshness. Unknown resources remain in results with a null score and an Unknown label. Study-area observations are
+`quiet`, `busy`, `crowded`, `closed`; computer labs: `available`, `busy`, `limited`, `unavailable`; printers:
+`available`, `out_of_order`; cafeterias: `open`, `busy`, `closed`.
+
 ## 5. Reports and votes (Member 2)
 
 `database/schema.sql` creates `reports` and `votes`. Reports reference users/resources; votes reference reports/users with one active vote per user/report. Reports store a category-specific condition, optional plain-text comment (max 500 characters), moderation flag and database timestamp. Reports remain in history; current-status expiry and calculations belong to Member 3.
 
 | Resource category | Allowed report conditions |
 |---|---|
-| `study_area` | `available`, `busy`, `crowded`, `closed` |
+| `study_area` | `quiet`, `busy`, `crowded`, `closed` |
 | `computer_lab` | `available`, `busy`, `limited`, `unavailable` |
 | `printer` | `available`, `out_of_order` |
 | `cafeteria` | `open`, `busy`, `closed` |

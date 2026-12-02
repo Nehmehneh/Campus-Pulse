@@ -5,7 +5,7 @@ require('dotenv').config();
 const db = require('../config/db');
 
 const EXAMPLES = {
-  study_area: ['available', 'busy'],
+  study_area: ['quiet', 'busy'],
   computer_lab: ['available', 'limited'],
   printer: ['available', 'out_of_order'],
   cafeteria: ['open', 'busy'],
@@ -26,7 +26,10 @@ function seed() {
       const marker = `[demo-report-${resource.id}-${owner}]`;
       return db.query('SELECT id FROM reports WHERE user_id = ? AND resource_id = ? AND comment = ? LIMIT 1', [owner, resource.id, marker])
         .then((found) => {
-          if (found[0]) return found[0].id;
+          if (found[0]) {
+            return db.query('UPDATE reports SET `condition` = ? WHERE id = ?', [condition, found[0].id])
+              .then(() => found[0].id);
+          }
           return db.query('INSERT INTO reports (resource_id, user_id, `condition`, comment) VALUES (?, ?, ?, ?)', [resource.id, owner, condition, `${marker} Seeded example for demonstrating report history and voting.`])
             .then((result) => result.insertId);
         }).then((reportId) => ({ id: reportId, owner }));

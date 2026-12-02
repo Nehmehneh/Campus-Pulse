@@ -45,13 +45,18 @@
       });
     }
 
-    function renderCard(resource) {
+    function renderCard(resource, liveStatus) {
+      var status = CP.status.describe(liveStatus && liveStatus.status, liveStatus && liveStatus.label);
       var $meta = $('<p>', { 'class': 'resource-meta' })
         .text(resource.building + ' · ' + resource.location);
       var $card = $('<article>', { 'class': 'resource-card' }).append(
         $('<span>', { 'class': 'badge ' + CP.format.categoryClass(resource.category), text: CP.format.categoryLabel(resource.category) }),
         $('<h3>').append($('<a>', { href: '/resources/' + encodeURIComponent(resource.id), text: resource.name })),
         $meta,
+        $('<div>', { 'class': 'resource-live-status', 'data-resource-id': resource.id }).append(
+          $('<span>', { 'class': 'status-pill ' + status.css, text: status.label }),
+          $('<span>', { 'class': 'resource-status-freshness muted', text: liveStatus && liveStatus.updatedAt ? 'Updated ' + CP.format.timeAgo(liveStatus.updatedAt) : 'No active reports' })
+        ),
         $('<p>', { 'class': 'resource-desc', text: resource.description || 'No description yet.' })
       );
       if (resource.openingHours) {
@@ -67,7 +72,7 @@
       $state.empty().append(CP.ui.loading('Loading resources...'));
     }
 
-    function showResults(resources) {
+    function showResults(resources, statuses) {
       $state.empty();
       $grid.empty();
       if (resources.length === 0) {
@@ -83,7 +88,7 @@
         return;
       }
       $count.text(resources.length + (resources.length === 1 ? ' resource found' : ' resources found'));
-      $.each(resources, function (index, resource) { $grid.append(renderCard(resource)); });
+      $.each(resources, function (index, resource) { $grid.append(renderCard(resource, statuses[resource.id])); });
     }
 
     function showError(error) {
@@ -104,9 +109,29 @@
       syncUrl();
       showLoading();
       CP.api.get('/api/resources' + (query ? '?' + query : '')).then(function (data) {
-        if (ticket === requestCounter) showResults(data.resources || []);
+        return CP.api.get('/api/dashboard').then(function (overview) {
+          var statuses = {};
+          (overview.resources || []).forEach(function (item) { statuses[item.id] = item; });
+          if (ticket === requestCounter) showResults(data.resources || [], statuses);
+        }, function () {
+          if (ticket === requestCounter) showResults(data.resources || [], {});
+        });
       }, function (error) {
         if (ticket === requestCounter) showError(error);
+      });
+    }
+
+    function refreshStatuses() {
+      CP.api.get('/api/dashboard').then(function (overview) {
+        var statuses = {};
+        (overview.resources || []).forEach(function (item) { statuses[item.id] = item; });
+        $('.resource-live-status').each(function () {
+          var $box = $(this);
+          var current = statuses[$box.attr('data-resource-id')];
+          var status = CP.status.describe(current && current.status, current && current.label);
+          $box.find('.status-pill').attr('class', 'status-pill ' + status.css).text(status.label);
+          $box.find('.resource-status-freshness').text(current && current.updatedAt ? 'Updated ' + CP.format.timeAgo(current.updatedAt) : 'No active reports');
+        });
       });
     }
 
@@ -131,6 +156,7 @@
     $('#clear-filters').on('click', clearFilters);
     $state.on('click', '[data-action="clear"]', clearFilters);
     $state.on('click', '[data-action="retry"]', load);
+    window.setInterval(refreshStatuses, 60000);
 
     // --- start: read filters from the URL, load categories, then resources ---
     var params = new window.URLSearchParams(window.location.search);

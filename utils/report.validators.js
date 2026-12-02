@@ -4,7 +4,7 @@ const { parseId } = require('./validators');
 const { HttpError } = require('./httpError');
 
 const CONDITIONS_BY_CATEGORY = Object.freeze({
-  study_area: ['available', 'busy', 'crowded', 'closed'],
+  study_area: ['quiet', 'busy', 'crowded', 'closed'],
   computer_lab: ['available', 'busy', 'limited', 'unavailable'],
   printer: ['available', 'out_of_order'],
   cafeteria: ['open', 'busy', 'closed'],
