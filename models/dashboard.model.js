@@ -26,13 +26,37 @@ async function listStatuses(resourceId = null) {
   for (const row of rows) {
     if (!resources.has(row.id)) {
       const { id, name, category, building, location } = row;
-      resources.set(id, { resource: { id, name, category, building, location }, reports: [] });
+      resources.set(id, { resource: { id, name, category, building, location }, reports: [], activeReportCount: 0 });
     }
-    if (row.report_id !== null) resources.get(row.id).reports.push(row);
+    if (row.report_id !== null) {
+      // Preserve compatibility with study-area reports created before Quiet became an observation.
+      if (row.category === 'study_area' && row.condition_code === 'available') row.condition_code = 'quiet';
+      resources.get(row.id).reports.push(row);
+      resources.get(row.id).activeReportCount++;
+    }
   }
-  return Array.from(resources.values(), ({ resource, reports }) => ({
-    ...resource, ...estimateStatus(reports),
+  return Array.from(resources.values(), ({ resource, reports, activeReportCount }) => ({
+    ...resource, ...estimateStatus(reports), activeReportCount,
   }));
+}
+
+async function overview() {
+  const resources = await listStatuses();
+  const activeReports = resources.reduce((total, resource) => total + resource.activeReportCount, 0);
+  const favorable = new Set(['quiet', 'available', 'open']);
+  const unfavorable = new Set(['crowded', 'limited', 'unavailable', 'full', 'closed', 'out_of_order']);
+  const summaries = { favorable: 0, unfavorable: 0, mixed: 0, unknown: 0 };
+  resources.forEach((resource) => {
+    if (!resource.status) summaries.unknown++;
+    else if (favorable.has(resource.status)) summaries.favorable++;
+    else if (unfavorable.has(resource.status)) summaries.unfavorable++;
+    else summaries.mixed++;
+  });
+  return {
+    stats: { activeResources: resources.length, activeReports, recentlyObserved: resources.filter((r) => r.activeReportCount > 0).length },
+    summaries,
+    resources,
+  };
 }
 
 async function leaderboard() {
@@ -49,4 +73,4 @@ async function leaderboard() {
   return rows.map((row) => ({ ...row, confirmedReports: Number(row.confirmedReports) }));
 }
 
-module.exports = { listStatuses, leaderboard };
+module.exports = { listStatuses, overview, leaderboard };

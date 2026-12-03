@@ -30,6 +30,7 @@ router.get('/register', redirectIfAuthenticated, page('register.html'));
 router.get('/resources', requireAuthPage, page('resources.html'));
 router.get('/resources/:id', requireAuthPage, page('resource-detail.html'));
 router.get('/dashboard', requireAuthPage, page('dashboard.html'));
+router.get('/recommendations', requireAuthPage, page('recommendations.html'));
 router.get('/profile', requireAuthPage, page('profile.html'));
 
 router.get('/admin/resources', requireAdminPage, page('admin-resources.html'));
