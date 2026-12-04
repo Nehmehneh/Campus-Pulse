@@ -41,6 +41,10 @@ function loadConfig(env = process.env) {
     // An empty password is allowed for local development, but it must be defined.
     password: env.DB_PASSWORD,
     database: required('DB_NAME'),
+    // Managed cloud MySQL usually requires TLS: set DB_SSL=true there.
+    ssl: parseBool(env.DB_SSL, false),
+    // Optional CA certificate (PEM text, \n for line breaks) for providers with their own CA.
+    sslCa: env.DB_SSL_CA ? env.DB_SSL_CA.replace(/\\n/g, '\n') : undefined,
   };
   if (env.DB_PASSWORD === undefined) {
     problems.push('DB_PASSWORD is missing (it may be empty, but the variable must exist)');

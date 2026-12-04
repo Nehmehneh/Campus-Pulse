@@ -12,6 +12,7 @@
     "dev": "node --watch server.js",
     "db:setup": "node database/setup.js",
     "db:seed-reports": "node database/seed-reports.js",
+    "db:seed-demo": "node database/seed-demo.js",
     "create-admin": "node database/create-admin.js",
     "test": "node tests/run.js unit",
     "test:frontend": "node tests/run.js frontend",

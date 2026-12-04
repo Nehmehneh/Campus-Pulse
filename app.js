@@ -52,6 +52,17 @@ function createApp({ config, sessionMiddleware }) {
   app.use('/img', express.static(path.join(PUBLIC_DIR, 'img'), staticOptions));
   app.get('/favicon.ico', (req, res) => res.redirect(301, '/img/favicon.svg'));
 
+  // Health check for the hosting platform (no login, no details leaked).
+  app.get('/healthz', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      await require('./config/db').ping(); // eslint-disable-line global-require
+      res.json({ status: 'ok' });
+    } catch (error) {
+      res.status(503).json({ status: 'unavailable' });
+    }
+  });
+
   app.use(sessionMiddleware);
   app.use(require('./routes/pages.routes')); // eslint-disable-line global-require
 
