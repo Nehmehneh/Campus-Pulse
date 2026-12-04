@@ -26,7 +26,7 @@ function getPool() {
       database: db.database,
       waitForConnections: true,
       // Serverless hosting (Vercel) starts many small instances: keep each pool tiny.
-      connectionLimit: process.env.VERCEL ? 2 : 10,
+      connectionLimit: process.env.VERCEL ? 1 : 10,
       maxIdle: process.env.VERCEL ? 1 : 10,
       idleTimeout: process.env.VERCEL ? 10000 : 60000,
       queueLimit: 0,
