@@ -83,4 +83,15 @@ function createApp({ config, sessionMiddleware }) {
   return app;
 }
 
-module.exports = { createApp, mountIntegrations };
+/**
+ * Vercel looks for app.js and uses its default export as the server. Make that export a request
+ * handler (it forwards to api/index.js) and keep createApp / mountIntegrations as properties,
+ * so server.js and the tests can still use them.
+ */
+function vercelHandler(req, res) {
+  return require('./api/index.js')(req, res); // eslint-disable-line global-require
+}
+vercelHandler.createApp = createApp;
+vercelHandler.mountIntegrations = mountIntegrations;
+
+module.exports = vercelHandler;
