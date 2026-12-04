@@ -1,5 +1,7 @@
 # Campus Pulse
 
+**Live site:** _add the deployed URL here after following `docs/DEPLOYMENT.md`_ · **Repository:** _add the GitHub link here_
+
 Campus Pulse lets university students find campus resources – study areas, computer labs, printers and cafeterias – and see their estimated current status. Administrators manage the resource list.
 
 This repository contains Member 1's authentication/resource features and Member 2's report submission, report history, voting and moderation features. Member 3's status calculations, dashboard, recommendations and leaderboard remain separate work; see [docs/API.md](docs/API.md).
@@ -99,7 +101,35 @@ npm run test:integration      # real server + MySQL; see header of tests/integra
 - Security: server validation, parameterised SQL, CSRF guard, CSP (no inline scripts), `Cache-Control: no-store` on API, safe text rendering (no `.html()` with data – enforced by a test), generic error messages.
 - Reputation section on `/profile` (display only).
 
-**Other member work:** Member 2's report submission/history, votes and moderation are implemented in this checkout. Reputation calculation/API remains proposed; status calculation, 120-minute expiry, dashboard, recommendations and leaderboard belong to Member 3. The detail/profile pages show unknown, error or sample states for features whose APIs are still pending.
+**Other member work:** Member 2's reports, votes, moderation and **contribution reputation** and Member 3's status calculation (120-minute expiry), **dashboard**, **recommendations** and **leaderboard** are all implemented in this checkout.
+
+## Contribution reputation (extension feature)
+
+Students earn points for useful reports. Proposed rule (change it in `config/reputation.js` or with `REPUTATION_*` variables in `.env`):
+**+1** per visible report, **+2** for each confirmation your report receives, **-1** for each dispute, never below 0. Hidden reports earn nothing and nobody can vote on their own report. Points are calculated from the `reports` and `votes` tables, never stored.
+
+- `GET /api/reputation/me` - your points, rank, counters, recent contributions (shown on `/profile`).
+- `GET /api/leaderboard` - top contributors (shown on `/dashboard`).
+
+## Dashboard and recommendations (Member 3)
+
+- `/dashboard`: active resources, active reports, recently observed resources, a bar summary of conditions (favorable / mixed / unfavorable / unknown), favorable places, all resources with their status, the top contributors, and an automatic refresh every minute (or "Refresh now").
+- `/recommendations`: choose a resource type, a building or "Any location", and an observation that matters (for study areas: quiet, busy, crowded, closed; for printers: available, out of order ...). Results are ranked by observation match and report freshness, every result explains its score, and Unknown resources get no score.
+- `/resources` shows the live status of every resource on its card.
+
+Endpoints: `GET /api/dashboard`, `GET /api/recommendations`. Details in [docs/API.md](docs/API.md).
+
+## Demo data
+
+```
+npm run db:setup        # tables + sample resources
+npm run db:seed-demo    # 3 demo students, fresh reports and votes (re-run before each demo: reports expire after 120 min)
+```
+Demo logins: `demo.sara@campuspulse.test`, `demo.omar@campuspulse.test`, `demo.lina@campuspulse.test` - password `DemoPass123`. Never run the demo seed on a public production site.
+
+## Deployment and demo
+
+See [docs/DEPLOYMENT_VERCEL.md](docs/DEPLOYMENT_VERCEL.md) (Vercel + online MySQL, step by step), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/DEMO_OUTLINE.md](docs/DEMO_OUTLINE.md), [docs/PRESENTATION_GUIDE.md](docs/PRESENTATION_GUIDE.md) and [docs/TEST_CHECKLIST.md](docs/TEST_CHECKLIST.md) and [docs/SPEC_COMPLIANCE.md](docs/SPEC_COMPLIANCE.md). The contribution sheet is `docs/Contribution_Sheet.xlsx`.
 
 ## Member 1 API endpoints
 
@@ -110,7 +140,7 @@ npm run test:integration      # real server + MySQL; see header of tests/integra
 | `GET /api/resources/categories`, `GET /api/resources`, `GET /api/resources/:id` | logged in |
 | `POST /api/resources`, `PUT /api/resources/:id`, `PATCH /api/resources/:id/deactivate`, `PATCH /api/resources/:id/activate` | admin |
 
-Pages: `/login`, `/register`, `/resources`, `/resources/:id`, `/profile`, `/admin/resources`. Full request/response formats: [docs/API.md](docs/API.md).
+Pages: `/login`, `/register`, `/resources`, `/resources/:id`, `/profile`, `/dashboard`, `/recommendations`, `/admin/resources`. Full request/response formats: [docs/API.md](docs/API.md).
 
 ## Member 2 reports and votes
 

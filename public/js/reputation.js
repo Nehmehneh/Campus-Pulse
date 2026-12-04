@@ -56,6 +56,9 @@
         if (isNumber(data[pair[0]])) stats.push({ label: pair[1], value: data[pair[0]] });
       });
 
+    // Leaderboard position (optional, provided by GET /api/reputation/me)
+    if (isNumber(data.rank) && data.rank > 0) stats.push({ label: 'Leaderboard rank', value: '#' + data.rank });
+
     var contributions = [];
     if ($.isArray(data.recentContributions)) {
       data.recentContributions.slice(0, 10).forEach(function (item) {

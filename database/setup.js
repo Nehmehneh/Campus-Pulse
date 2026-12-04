@@ -14,6 +14,7 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const { getConfig } = require('../config/env');
+const { sslOptions } = require('../config/dbSsl');
 
 async function main() {
   const { db } = getConfig();
@@ -25,6 +26,7 @@ async function main() {
     port: db.port,
     user: db.user,
     password: db.password,
+    ...sslOptions(db),
     multipleStatements: true, // only used here, to run our own trusted .sql files
   });
 

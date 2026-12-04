@@ -2,7 +2,8 @@
  * main.js - shared code loaded on every page (needs jQuery first).
  *
  * Defines the global `CP` namespace:
- *   CP.api      data access. Reads and writes use the native Fetch API.
+ *   CP.api      data access. Reading uses the native Fetch API (CP.api.get);
+ *               sending forms/changes uses jQuery AJAX (CP.api.send).
  *   CP.ui       messages, loading indicators, form-error helpers.
  *   CP.format   dates and labels.
  *   CP.status   turns a status API response into text + CSS class.
@@ -54,25 +55,26 @@
     });
   }
 
-  /** POST / PUT / PATCH with Fetch (JSON body). Returns a Promise. */
+  /** POST / PUT / PATCH with jQuery AJAX (JSON body). Returns a Promise. */
   function send(method, url, body) {
-    return fetch(url, {
-      method: method,
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify(body || {})
-    }).then(function (response) {
-      return response.json().catch(function () { return null; }).then(function (data) {
-        if (response.ok) return data;
-        var error = (data && data.error) || {};
-        if (response.status === 401) window.location.assign('/login');
-        throw new ApiError(response.status, error.code || 'HTTP_ERROR',
-          error.message || 'The request failed (' + response.status + ').', error.fields);
+    return new Promise(function (resolve, reject) {
+      $.ajax({
+        url: url,
+        method: method,
+        contentType: 'application/json',
+        data: JSON.stringify(body || {}),
+        dataType: 'json',
+        headers: { Accept: 'application/json' }
+      }).done(function (data) {
+        resolve(data);
+      }).fail(function (xhr) {
+        var error = (xhr.responseJSON && xhr.responseJSON.error) || {};
+        if (xhr.status === 0) return reject(new ApiError(0, 'NETWORK_ERROR', NETWORK_MESSAGE));
+        // A 401 on a page request means the session ended; a wrong password (/api/auth/*) must stay on the form.
+        if (xhr.status === 401 && url.indexOf('/api/auth/') !== 0) window.location.assign('/login');
+        return reject(new ApiError(xhr.status, error.code || 'HTTP_ERROR',
+          error.message || 'The request failed (' + xhr.status + ').', error.fields));
       });
-    }).catch(function (error) {
-      if (error instanceof ApiError) throw error;
-      throw new ApiError(0, 'NETWORK_ERROR', NETWORK_MESSAGE);
     });
   }
 

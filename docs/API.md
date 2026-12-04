@@ -135,26 +135,42 @@ Run `npm run db:seed-reports` after creating at least two accounts and one resou
 
 The resource detail page includes the report form, history, vote controls and admin moderation controls.
 
-## 6. Reputation – **PROPOSED**, owner: **Member 2** (display by Member 1)
+## 6. Reputation – owner: **Member 2** (implemented; scoring numbers still **PROPOSED**)
 
-`GET /api/reputation/me` → `routes/reputation.routes.js`. **No user id in the URL**: the server returns data for `req.user.id`.
+`GET /api/reputation/me` → `routes/reputation.routes.js` → `controllers/reputation.controller.js`. **No user id in the URL**: the server returns data for `req.user.id`.
 
 ```json
-{ "userId": 1, "totalPoints": 42, "reportsSubmitted": 7, "confirmedReports": 5, "disputedReports": 1,
+{ "userId": 1, "totalPoints": 5, "reportsSubmitted": 3, "confirmedReports": 2, "disputedReports": 1,
+  "confirmationsReceived": 3, "disputesReceived": 1, "rank": 2,
   "recentContributions": [
     { "id": 1, "description": "Report confirmed by other students", "resourceName": "Engineering Computer Lab",
       "points": 5, "createdAt": "2026-11-11T19:00:00.000Z" } ],
-  "rules": [ "optional list of short sentences explaining how points are earned" ] }
+  "rules": [ "You earn 1 point for every report you submit.", "..." ],
+  "formulaStatus": "proposed" }
 ```
 
-- **Required:** `userId` (must equal the logged-in user's id – otherwise the UI refuses to display the data) and numeric `totalPoints`.
-- **Optional:** the three counters, `recentContributions` (max 10 shown; `points` may be negative), `rules` (replaces the default explanation text).
-- Member 1 never calculates points. Until the scoring formula is agreed, the default explanation in `public/js/reputation.js` is qualitative and labelled "Proposed rule".
-- Leaderboard (`/api/leaderboard`) is Member 3's; not used by Member 1.
+**Formula (proposed, configurable in `config/reputation.js` or `REPUTATION_*` env variables):**
+`total = max(0, reports x 1 + confirmations received x 2 + disputes received x (-1))`
+
+- Only **visible** reports count (a report hidden by an admin earns nothing). Points are always calculated from the `reports` and `votes` tables, never stored, so they cannot drift.
+- You cannot vote on your own report (enforced by the votes controller), so you cannot farm points.
+- `rank` is the leaderboard position (ties share a rank); `null` if the user has no visible report yet.
+
+## 6b. Leaderboard
+
+`GET /api/leaderboard` → top contributors (default 10, `REPUTATION_LEADERBOARD_SIZE`).
+
+```json
+{ "contributors": [ { "rank": 1, "userId": 3, "name": "Sara", "totalPoints": 9, "reportsSubmitted": 4, "confirmedReports": 3, "isYou": true } ],
+  "rules": [ "..." ], "formulaStatus": "proposed" }
+```
+Only users with at least one visible report appear. Sorted by points, then confirmed reports, then name. Names are shown as text only (no e-mail).
+
+Note: `GET /api/leaderboard` now ranks by these reputation points (the response still contains `confirmedReports` for each contributor).
 
 ## 7. Placeholders while others are not ready
 
-With `USE_PLACEHOLDER_APIS=true`, `routes/placeholders.routes.js` serves **sample** answers for status, reports and reputation, each with `"placeholder": true` (the UI shows a "Sample data" badge). They disappear automatically when the real route file exists. They are not real features: nothing is stored and no votes exist. See `config/integrations.js`.
+The real routes now exist, so keep `USE_PLACEHOLDER_APIS=false`. With `USE_PLACEHOLDER_APIS=true` (only for a checkout where a route file is missing), `routes/placeholders.routes.js` serves **sample** answers for status, reports and reputation, each with `"placeholder": true` (the UI shows a "Sample data" badge). They disappear automatically when the real route file exists. They are not real features: nothing is stored and no votes exist. See `config/integrations.js`.
 
 ## 8. Proposed changes to share names (none applied silently)
 

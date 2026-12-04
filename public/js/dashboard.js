@@ -48,10 +48,17 @@
     return CP.api.get('/api/leaderboard').then(function (data) {
       var $list = $('#leaderboard').empty();
       (data.contributors || []).forEach(function (contributor) {
+        var points = contributor.totalPoints;
         var count = contributor.confirmedReports;
-        $list.append($('<li>').text(contributor.name + ' — ' + count + ' confirmed ' + (count === 1 ? 'report' : 'reports')));
+        var $item = $('<li>', { 'class': 'leaderboard-item' + (contributor.isYou ? ' is-you' : '') }).append(
+          $('<span>', { 'class': 'leaderboard-rank', text: '#' + contributor.rank }),
+          $('<span>', { 'class': 'leaderboard-name', text: contributor.name + (contributor.isYou ? ' (you)' : '') }),
+          $('<span>', { 'class': 'leaderboard-points', text: points + (points === 1 ? ' point' : ' points') }),
+          $('<span>', { 'class': 'leaderboard-detail muted', text: count + ' confirmed ' + (count === 1 ? 'report' : 'reports') })
+        );
+        $list.append($item);
       });
-      $('#leaderboard-message').text((data.contributors || []).length ? '' : 'No confirmed reports yet.');
+      $('#leaderboard-message').text((data.contributors || []).length ? '' : 'No contributors yet. Submit a report to be the first.');
     }).catch(function () { $('#leaderboard-message').text('Could not load the leaderboard.'); });
   }
 

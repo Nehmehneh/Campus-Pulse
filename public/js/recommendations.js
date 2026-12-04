@@ -44,7 +44,7 @@
           $('<span>', { 'class': 'status-pill ' + info.css, text: info.label }),
           $('<span>', { 'class': 'badge recommendation-rank ' + rankClass, text: rankLabel })
         ),
-        $('<strong>', { 'class': 'recommendation-score', text: unknown ? 'Unknown' : resource.score + ' / 100' })
+        $('<strong>', { 'class': 'recommendation-score' + (unknown ? ' recommendation-score-unknown' : ''), text: unknown ? 'Unknown' : resource.score + ' / 100' })
       ));
     });
     $('#recommendation-message').text('Sorted by observation match and report freshness. Reports expire after 120 minutes; unknown status receives no score.');
