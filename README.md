@@ -129,7 +129,7 @@ Demo logins: `demo.sara@campuspulse.test`, `demo.omar@campuspulse.test`, `demo.l
 
 ## Deployment and demo
 
-See [docs/DEPLOYMENT_VERCEL.md](docs/DEPLOYMENT_VERCEL.md) (Vercel + online MySQL, step by step), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/DEMO_OUTLINE.md](docs/DEMO_OUTLINE.md), [docs/PRESENTATION_GUIDE.md](docs/PRESENTATION_GUIDE.md) and [docs/TEST_CHECKLIST.md](docs/TEST_CHECKLIST.md) and [docs/SPEC_COMPLIANCE.md](docs/SPEC_COMPLIANCE.md). The contribution sheet is `docs/Contribution_Sheet.xlsx`.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/DEMO_OUTLINE.md](docs/DEMO_OUTLINE.md), [docs/PRESENTATION_GUIDE.md](docs/PRESENTATION_GUIDE.md) and [docs/TEST_CHECKLIST.md](docs/TEST_CHECKLIST.md) and [docs/SPEC_COMPLIANCE.md](docs/SPEC_COMPLIANCE.md). The contribution sheet is `docs/Contribution_Sheet.xlsx`.
 
 ## Member 1 API endpoints
 
