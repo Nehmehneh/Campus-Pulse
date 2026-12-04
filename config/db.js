@@ -9,7 +9,6 @@
  */
 
 const { getConfig } = require('./env');
-const { sslOptions } = require('./dbSsl');
 
 let pool;
 
@@ -25,12 +24,11 @@ function getPool() {
       password: db.password,
       database: db.database,
       waitForConnections: true,
-      // Serverless hosting (Vercel) starts many small instances: keep each pool tiny.
-      connectionLimit: process.env.VERCEL ? 2 : 10,
+      connectionLimit: 10,
       queueLimit: 0,
       charset: 'utf8mb4',
       timezone: 'Z',
-      ...sslOptions(db),
+      ...(db.ssl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
     });
     // Keep dates consistent: the driver reads them as UTC, so the session must use UTC.
     pool.pool.on('connection', (connection) => {

@@ -8,7 +8,6 @@
 const session = require('express-session');
 const MySQLStoreFactory = require('express-mysql-session');
 const { SESSION_COOKIE_NAME } = require('./constants');
-const { sslOptions } = require('./dbSsl');
 
 function createSessionMiddleware(config) {
   const MySQLStore = MySQLStoreFactory(session);
@@ -18,11 +17,8 @@ function createSessionMiddleware(config) {
     user: config.db.user,
     password: config.db.password,
     database: config.db.database,
-    ...sslOptions(config.db),
-    connectionLimit: process.env.VERCEL ? 1 : 5,
     createDatabaseTable: true,
-    // No background timer on serverless hosting (instances are short-lived).
-    clearExpired: !process.env.VERCEL,
+    clearExpired: true,
     checkExpirationInterval: 15 * 60 * 1000,
     expiration: config.session.maxAgeMs,
     schema: { tableName: 'sessions' },

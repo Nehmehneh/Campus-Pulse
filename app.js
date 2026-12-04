@@ -83,10 +83,4 @@ function createApp({ config, sessionMiddleware }) {
   return app;
 }
 
-function vercelHandler(req, res) {
-  return require('./api/index.js')(req, res);
-}
-vercelHandler.createApp = createApp;
-vercelHandler.mountIntegrations = mountIntegrations;
-
-module.exports = vercelHandler;
+module.exports = { createApp, mountIntegrations };
