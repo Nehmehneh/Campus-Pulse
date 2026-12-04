@@ -1,0 +1,31 @@
+{
+  "name": "campus-pulse",
+  "version": "1.0.0",
+  "description": "Campus Pulse - find and check the status of campus resources (study areas, computer labs, printers, cafeterias).",
+  "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=18.11"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:setup": "node database/setup.js",
+    "db:seed-reports": "node database/seed-reports.js",
+    "db:seed-demo": "node database/seed-demo.js",
+    "create-admin": "node database/create-admin.js",
+    "test": "node tests/run.js unit",
+    "test:frontend": "node tests/run.js frontend",
+    "test:integration": "node tests/run.js integration"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "express-mysql-session": "^3.0.3",
+    "express-session": "^1.18.1",
+    "mysql2": "^3.11.5"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
